@@ -18,6 +18,8 @@ import {
 } from "../database/repositories/shoppingListsRepository";
 import { useSQLiteContext } from "expo-sqlite";
 import { type ShoppingListInterface } from "../database/repositories/shoppingListsRepository";
+import { useRouter } from "expo-router";
+
 interface NewListDialog {
   open: boolean;
   listName: string;
@@ -36,6 +38,11 @@ interface RemoveListDialog {
 
 export default function FrontPage() {
   const db = useSQLiteContext();
+  const router = useRouter();
+
+  const openSelectedList = (id: number) => {
+    router.push(`/shopping-list/${id}`);
+  };
 
   const [shoppingLists, setShoppingLists] = useState<ShoppingListInterface[]>(
     [],
@@ -119,12 +126,23 @@ export default function FrontPage() {
           <Appbar.Header>
             <Appbar.Content title="Ostoslistat" />
           </Appbar.Header>
+          <Button
+            mode="contained"
+            icon="plus"
+            accessibilityLabel="Lisää ostoslista"
+            onPress={() =>
+              setListAddDialog((prev) => ({ ...prev, open: true }))
+            }
+          >
+            Uusi ostoslista
+          </Button>
           {error && <Text> {error}</Text>}
           {shoppingLists.map((item) => (
             <List.Item
               style={styles.listItemContainer}
               key={item.id}
               title={item.name}
+              onPress={() => openSelectedList(item.id)}
               onLongPress={() =>
                 setListRenameDialog((prev) => ({
                   ...prev,
@@ -149,15 +167,8 @@ export default function FrontPage() {
           ))}
         </View>
       </ScrollView>
+
       <View style={styles.container}>
-        <Button
-          mode="contained"
-          icon="plus"
-          accessibilityLabel="Lisää ostoslista"
-          onPress={() => setListAddDialog((prev) => ({ ...prev, open: true }))}
-        >
-          Uusi ostoslista
-        </Button>
         <Portal>
           <Dialog
             visible={listAddDialog.open}

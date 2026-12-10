@@ -1,5 +1,6 @@
 {
   "expo": {
+    "scheme": "myapp",
     "name": "soveltavaHarjoitustyo",
     "slug": "soveltavaHarjoitustyo",
     "version": "1.0.0",
