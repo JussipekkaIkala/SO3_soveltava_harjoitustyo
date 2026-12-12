@@ -26,18 +26,34 @@ export interface ShoppingListItemInput {
     isChecked?: 0 | 1
 }
 
+interface RecipeIngredientRow {
+  productId: number;
+  productName: string;
+  quantity: number;
+  unit: string;
+}
+
+
+
+
 //Find all
-export const getAllProducts = async(
+export const getAllShoppingListItems = async(
     db:SQLiteDatabase): Promise<ShoppingListItem[]> => {
 return db.getAllAsync("SELECT * FROM shopping_list_items")
 }
 
-export const getSingleProduct = async(db:SQLiteDatabase, shoppingListId: number):Promise<ShoppingListItem[]> => {
-    return db.getAllAsync("SELECT * FROM shopping_list_items WHERE shopping_list_id = ?", shoppingListId);
+export const getShoppingListItem = async(db:SQLiteDatabase, shoppingListId: number):Promise<ShoppingListItem[]> => {
+    return db.getAllAsync(
+      `SELECT *
+       FROM shopping_list_items
+       WHERE shopping_list_id = ?
+       ORDER BY product_name COLLATE NOCASE ASC`,
+      shoppingListId,
+    );
 }
 
 //Find by Id
-  export const addProduct = async (
+  export const addShoppingListItem = async (
   db: SQLiteDatabase,
   item: ShoppingListItemInput
 ): Promise<number> => {
@@ -88,7 +104,7 @@ export const getSingleProduct = async(db:SQLiteDatabase, shoppingListId: number)
 };
 
 //Edit product details
-export const editProduct = async (
+export const editShoppingListItem = async (
   db: SQLiteDatabase,
   item: ShoppingListItem
 ): Promise<void> => {
@@ -119,9 +135,89 @@ export const editProduct = async (
   );
 };
 
+
+
 //Delete product. 
-export const removeProduct = async(db:SQLiteDatabase, id:number) : Promise<void> => {
+export const removeShoppingListItem = async(db:SQLiteDatabase, id:number) : Promise<void> => {
     if(!Number.isInteger(id) || id < 1) {throw new Error ("Virheellinen tuotteen tunniste.")}
     const result = await db.runAsync(`DELETE FROM shopping_list_items WHERE id = ?`, [id])
     if(result.changes === 0){throw new Error ("Poistettavaa tuotetta ei löytynyt")}
 }
+
+
+export const addRecipeToShoppingList = async (
+  db: SQLiteDatabase,
+  shoppingListId: number,
+  recipeId: number,
+): Promise<number> => {
+  if (!Number.isInteger(shoppingListId) || shoppingListId < 1) {
+    throw new Error("Virheellinen ostoslistan tunniste.");
+  }
+
+  if (!Number.isInteger(recipeId) || recipeId < 1) {
+    throw new Error("Virheellinen reseptin tunniste.");
+  }
+
+  let addedCount = 0;
+
+  await db.withTransactionAsync(async () => {
+    const recipe = await db.getFirstAsync<{ id: number; name: string }>(
+      "SELECT id, name FROM recipes WHERE id = ?",
+      recipeId,
+    );
+
+    if (!recipe) {
+      throw new Error("Reseptiä ei löytynyt.");
+    }
+
+    const ingredients = await db.getAllAsync<RecipeIngredientRow>(
+      `
+      SELECT
+        products.id AS productId,
+        products.name AS productName,
+        recipe_ingredients.quantity,
+        recipe_ingredients.unit
+      FROM recipe_ingredients
+      INNER JOIN products
+        ON products.id = recipe_ingredients.product_id
+      WHERE recipe_ingredients.recipe_id = ?
+      ORDER BY recipe_ingredients.id
+      `,
+      recipeId,
+    );
+
+    if (ingredients.length === 0) {
+      throw new Error("Reseptissä ei ole ainesosia.");
+    }
+
+    for (const ingredient of ingredients) {
+      await db.runAsync(
+        `
+        INSERT INTO shopping_list_items (
+          shopping_list_id,
+          product_id,
+          product_name,
+          quantity,
+          unit,
+          source_recipe_id,
+          source_recipe_name,
+          is_checked
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+        `,
+        [
+          shoppingListId,
+          ingredient.productId,
+          ingredient.productName,
+          ingredient.quantity,
+          ingredient.unit,
+          recipe.id,
+          recipe.name,
+        ],
+      );
+    }
+
+    addedCount = ingredients.length;
+  });
+
+  return addedCount;
+};
