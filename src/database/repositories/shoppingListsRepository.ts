@@ -9,8 +9,6 @@ export interface ShoppingListInterface {
 }
 
 
-
-
 export const getShoppingLists = async (db: SQLiteDatabase): Promise<ShoppingListInterface[]> => {
     return db.getAllAsync<ShoppingListInterface>("SELECT * FROM shopping_list ORDER BY created_at DESC");
 }

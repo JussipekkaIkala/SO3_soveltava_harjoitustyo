@@ -137,7 +137,7 @@ export const editShoppingListItem = async (
 
 
 
-//Delete product. 
+
 export const removeShoppingListItem = async(db:SQLiteDatabase, id:number) : Promise<void> => {
     if(!Number.isInteger(id) || id < 1) {throw new Error ("Virheellinen tuotteen tunniste.")}
     const result = await db.runAsync(`DELETE FROM shopping_list_items WHERE id = ?`, [id])

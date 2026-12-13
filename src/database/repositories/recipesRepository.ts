@@ -234,3 +234,21 @@ export const getSingleRecipe = async (
 
   return Array.from(recipes.values());
 };
+
+
+export const removeRecipe = async(db: SQLiteDatabase, id: number) : Promise<void> => {
+  if(!id || id < 1){
+    throw new Error("Virheellinen reseptin tunniste")
+  } 
+  await db.withTransactionAsync(async ()=> {
+    await db.runAsync(
+      "DELETE from recipe_ingredients WHERE recipe_id = ?", id,
+    )
+    const result = await db.runAsync(
+      "DELETE FROM recipes WHERE id = ?", id
+    );
+    if(result.changes === 0){
+      throw new Error("Poistettavaa reseptiä ei löytynyt.")
+    }
+  });
+};

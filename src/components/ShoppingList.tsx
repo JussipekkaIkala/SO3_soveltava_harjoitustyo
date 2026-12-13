@@ -1,22 +1,28 @@
 import { useCallback, useState } from "react";
-import { useFocusEffect, useRouter } from "expo-router";
+import { Icon, useFocusEffect, useRouter } from "expo-router";
 import { SQLiteDatabase, useSQLiteContext } from "expo-sqlite";
-import { Appbar, Button, List, Text } from "react-native-paper";
+import { Appbar, Button, IconButton, List, Text } from "react-native-paper";
 import { ScrollView, View } from "react-native";
 import {
   getShoppingListItem,
+  removeShoppingListItem,
   type ShoppingListItem,
 } from "../database/repositories/shoppingListsItemsRepository";
 
 interface ShoppingListProps {
   shoppingListId: number;
+  shoppingListName: string;
 }
 // Shopping list id only provides the id number for list. The rest are fetched from database.
-const ShoppingList = ({ shoppingListId }: ShoppingListProps) => {
+const ShoppingList = ({
+  shoppingListId,
+  shoppingListName,
+}: ShoppingListProps) => {
   const router = useRouter();
   const db = useSQLiteContext();
   const [items, setItems] = useState<ShoppingListItem[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [selectedItem, setSelectedItem] = useState<ShoppingListItem | null>();
   const addToList = (id: number) => {
     router.push(`/add-item/${id}`);
   };
@@ -46,11 +52,21 @@ const ShoppingList = ({ shoppingListId }: ShoppingListProps) => {
     }, [db, shoppingListId]),
   );
 
+  async function removeFromList(id: number) {
+    try {
+      await removeShoppingListItem(db, id);
+      const updatedItems = await getShoppingListItem(db, shoppingListId);
+      setItems(updatedItems);
+    } catch (error) {
+      setError("Tuotteen poistaminen epäonnistui");
+    }
+  }
+
   return (
     <>
       <ScrollView>
         <Appbar.Header>
-          <Appbar.Content title="Tähän ostoslistan nimi"></Appbar.Content>
+          <Appbar.Content title={shoppingListName}></Appbar.Content>
         </Appbar.Header>
         <View>
           {error && <Text>{error}</Text>}
@@ -62,6 +78,15 @@ const ShoppingList = ({ shoppingListId }: ShoppingListProps) => {
               <List.Item
                 key={item.id}
                 title={item.product_name}
+                onPress={() => setSelectedItem(item)}
+                right={() => (
+                  <IconButton
+                    icon="cart-remove"
+                    accessibilityLabel={`Poista ${item.product_name} ostoslistasta`}
+                    disabled={selectedItem?.id !== item.id}
+                    onPress={() => removeFromList(item.id)}
+                  />
+                )}
                 description={`${item.quantity} ${item.unit}${
                   item.source_recipe_name ? ` / ${item.source_recipe_name}` : ""
                 }`}

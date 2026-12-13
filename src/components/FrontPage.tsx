@@ -40,8 +40,11 @@ export default function FrontPage() {
   const db = useSQLiteContext();
   const router = useRouter();
 
-  const openSelectedList = (id: number) => {
-    router.push(`/shopping-list/${id}`);
+  const openSelectedList = (id: number, name: string) => {
+    router.push({
+      pathname: "/shopping-list/[id]",
+      params: { id: String(id), name },
+    });
   };
 
   const [shoppingLists, setShoppingLists] = useState<ShoppingListInterface[]>(
@@ -126,23 +129,14 @@ export default function FrontPage() {
           <Appbar.Header>
             <Appbar.Content title="Ostoslistat" />
           </Appbar.Header>
-          <Button
-            mode="contained"
-            icon="plus"
-            accessibilityLabel="Lisää ostoslista"
-            onPress={() =>
-              setListAddDialog((prev) => ({ ...prev, open: true }))
-            }
-          >
-            Uusi ostoslista
-          </Button>
+
           {error && <Text> {error}</Text>}
           {shoppingLists.map((item) => (
             <List.Item
               style={styles.listItemContainer}
               key={item.id}
               title={item.name}
-              onPress={() => openSelectedList(item.id)}
+              onPress={() => openSelectedList(item.id, item.name)}
               onLongPress={() =>
                 setListRenameDialog((prev) => ({
                   ...prev,
@@ -167,6 +161,14 @@ export default function FrontPage() {
           ))}
         </View>
       </ScrollView>
+      <Button
+        mode="contained"
+        icon="plus"
+        accessibilityLabel="Lisää ostoslista"
+        onPress={() => setListAddDialog((prev) => ({ ...prev, open: true }))}
+      >
+        Uusi ostoslista
+      </Button>
 
       <View style={styles.container}>
         <Portal>

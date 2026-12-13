@@ -16,7 +16,7 @@ Oman ostoslistasovellukseni päätarkoituksena onkin se, että yksittäisten tuo
 Sovellus sisältää kolme näkymää, jotka ovat etusivu, ostoslista ja lisäyssivu. Etusivulla näytetään käyttäjän tallentamat ostoslistat, ostoslistasivulla yksittäisen ostoslistan tiedot ja lisäyssivulla tuotteen lisääminen listaan.
 
 **Vaatimus 2 / Ostoslistojen hallinta / Pakollinen**
-Käyttäjä voi luoda uuden ostoslistan, pääsee näkemään kaikki tallennetut ostoslistat ja tarkastelemaan yksittäiseen listaan lisättyjä tuotteita.
+Käyttäjä voi luoda uuden ostoslistan, pääsee näkemään kaikki tallennetut ostoslistat ja tarkastelemaan yksittäiseen listaan lisättyjä tuotteita .
 
 **Vaatimus 3 / Reseptien lisäys / Pakollinen**
 Käyttäjä voi luoda uuden reseptin ja lisätä siihen useita tuotteita. Jokaiselle tuotteelle voidaan asettaa määrä ja yksikkö. Resepti ja siihen kuuluvat ainekset tallennetaan tietokantaan, josta käyttäjä voi valita tallennettavan reseptin lisättäväksi ostoslistalle.
