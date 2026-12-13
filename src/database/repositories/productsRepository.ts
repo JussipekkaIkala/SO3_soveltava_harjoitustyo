@@ -9,7 +9,7 @@ export interface ProductInput {
   name: string;
 }
 
-export const addProduct = async (
+export const addProductToCatalogue = async (
   db: SQLiteDatabase,
   input: ProductInput,
 ): Promise<number> => {

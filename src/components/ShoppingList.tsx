@@ -1,8 +1,9 @@
 import { useCallback, useState } from "react";
-import { Icon, useFocusEffect, useRouter } from "expo-router";
-import { SQLiteDatabase, useSQLiteContext } from "expo-sqlite";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useSQLiteContext } from "expo-sqlite";
 import { Appbar, Button, IconButton, List, Text } from "react-native-paper";
-import { ScrollView, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import {
   getShoppingListItem,
   removeShoppingListItem,
@@ -13,7 +14,8 @@ interface ShoppingListProps {
   shoppingListId: number;
   shoppingListName: string;
 }
-// Shopping list id only provides the id number for list. The rest are fetched from database.
+
+// The list ID identifies which items to load from the database.
 const ShoppingList = ({
   shoppingListId,
   shoppingListName,
@@ -33,6 +35,7 @@ const ShoppingList = ({
       async function loadItems() {
         try {
           const listItems = await getShoppingListItem(db, shoppingListId);
+          // Ignore results when this screen loses focus before the query completes.
           if (isActive) {
             setItems(listItems);
             setError(null);
@@ -63,19 +66,24 @@ const ShoppingList = ({
   }
 
   return (
-    <>
-      <ScrollView>
+    <View style={styles.screen}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+      >
         <Appbar.Header>
-          <Appbar.Content title={shoppingListName}></Appbar.Content>
+          <Appbar.Content title={shoppingListName} />
         </Appbar.Header>
-        <View>
-          {error && <Text>{error}</Text>}
-
+        {error && <Text style={styles.errorText}>{error}</Text>}
+        <View style={styles.listContainer}>
           {items.length === 0 && !error ? (
-            <Text>Ostoslistalla ei ole vielä tuotteita.</Text>
+            <View style={styles.emptyState}>
+              <Text>Ostoslistalla ei ole vielä tuotteita.</Text>
+            </View>
           ) : (
             items.map((item) => (
               <List.Item
+                style={styles.listItemContainer}
                 key={item.id}
                 title={item.product_name}
                 onPress={() => setSelectedItem(item)}
@@ -95,15 +103,63 @@ const ShoppingList = ({
           )}
         </View>
       </ScrollView>
-      <Button
-        mode="contained"
-        icon="plus"
-        onPress={() => addToList(shoppingListId)}
-      >
-        Lisää
-      </Button>
-    </>
+
+      <SafeAreaView edges={["bottom"]} style={styles.footer}>
+        <Button
+          mode="contained"
+          icon="plus"
+          accessibilityLabel="Lisää tuote ostoslistalle"
+          style={styles.addButton}
+          contentStyle={styles.addButtonContent}
+          onPress={() => addToList(shoppingListId)}
+        >
+          Lisää
+        </Button>
+      </SafeAreaView>
+    </View>
   );
 };
 
 export default ShoppingList;
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  scrollView: { flex: 1 },
+  scrollContent: { paddingBottom: 16 },
+  listContainer: {
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+  },
+  listItemContainer: {
+    backgroundColor: "#FFFFFF",
+    borderColor: "#E5E7EB",
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+  },
+  emptyState: {
+    backgroundColor: "#FFFFFF",
+    borderColor: "#E5E7EB",
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 16,
+  },
+  errorText: {
+    marginHorizontal: 16,
+    marginTop: 8,
+  },
+  footer: {
+    backgroundColor: "#FFFFFF",
+    borderTopColor: "#E5E7EB",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+  },
+  addButton: {
+    borderRadius: 12,
+  },
+  addButtonContent: {
+    minHeight: 48,
+  },
+});

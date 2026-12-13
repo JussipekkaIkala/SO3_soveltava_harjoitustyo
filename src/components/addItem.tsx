@@ -1,4 +1,4 @@
-import { ScrollView, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useEffect, useState } from "react";
 import {
   Appbar,
@@ -10,6 +10,7 @@ import {
   TextInput,
   IconButton,
 } from "react-native-paper";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
   addShoppingListItem,
@@ -24,7 +25,7 @@ import {
 import { useSQLiteContext } from "expo-sqlite";
 
 import {
-  addProduct,
+  addProductToCatalogue,
   getAllProducts,
   removeProduct,
   type Product,
@@ -45,11 +46,15 @@ export default function AddItem({ shoppingListId }: AddItemProps) {
   const [removeError, setRemoveError] = useState<string | null>(null);
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   const db = useSQLiteContext();
+  // Tracks which catalog is active: products or recipes.
   const [windowHandler, setWindowHandler] = useState<boolean>(false);
   const [productDialogOpen, setProductDialogOpen] = useState(false);
+  const [catalogProductDialogOpen, setCatalogProductDialogOpen] =
+    useState(false);
   const [recipeDialogOpen, setRecipeDialogOpen] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [productName, setProductName] = useState<string>("");
+  const [catalogProductName, setCatalogProductName] = useState("");
   const [productQuantity, setProductQuantity] = useState<string>("");
   const [productUnit, setProductUnit] = useState<string>("");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -84,11 +89,29 @@ export default function AddItem({ shoppingListId }: AddItemProps) {
     setIngredientUnit("");
   }
 
+  async function saveProductToCatalogue() {
+    setSaveError(null);
+    try {
+      await addProductToCatalogue(db, { name: catalogProductName });
+      await loadAllProducts();
+      setCatalogProductName("");
+      setCatalogProductDialogOpen(false);
+    } catch (error) {
+      setSaveError(
+        error instanceof Error
+          ? error.message
+          : "Tuotteen tallentaminen epäonnistui.",
+      );
+    }
+  }
+
   async function saveShoppingListItem() {
     setSaveError(null);
     try {
       await db.withTransactionAsync(async () => {
-        const productId = await addProduct(db, { name: productName });
+        const productId = await addProductToCatalogue(db, {
+          name: productName,
+        });
         await addShoppingListItem(db, {
           productName,
           productId,
@@ -157,6 +180,32 @@ export default function AddItem({ shoppingListId }: AddItemProps) {
     }
   }
 
+  async function addSelectedProduct() {
+    if (!selectedProduct) return;
+
+    setSaveError(null);
+    try {
+      await addShoppingListItem(db, {
+        productName: selectedProduct.name,
+        productId: selectedProduct.id,
+        quantity: Number(productQuantity.replace(",", ".")),
+        unit: productUnit,
+        shoppingListId,
+      });
+      setProductName("");
+      setProductQuantity("");
+      setProductUnit("");
+      setSelectedProduct(null);
+      setProductDialogOpen(false);
+    } catch (error) {
+      setSaveError(
+        error instanceof Error
+          ? error.message
+          : "Tuotteen lisääminen ostoslistalle epäonnistui.",
+      );
+    }
+  }
+
   async function removeExistingRecipe(id: number) {
     try {
       await removeRecipe(db, id);
@@ -197,107 +246,171 @@ export default function AddItem({ shoppingListId }: AddItemProps) {
   }, [db]);
 
   return (
-    <ScrollView>
-      <Appbar.Header>
-        <Appbar.Content title="Tuotteen lisäys" />
-      </Appbar.Header>
-      <View style={{ flexDirection: "row", gap: 10, justifyContent: "center" }}>
-        <Button mode="contained" onPress={() => setWindowHandler(false)}>
-          Lisää tuote
-        </Button>
-        <Button
-          mode="contained"
-          onPress={() => {
-            setWindowHandler(true);
-            setSelectedRecipe(null);
-          }}
-        >
-          Lisää resepti
-        </Button>
-      </View>
-      <View>
-        {windowHandler === false ? (
-          <View>
+    <View style={styles.screen}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+      >
+        <Appbar.Header>
+          <Appbar.Content title="Tuotekatalogi" />
+        </Appbar.Header>
+
+        <View style={styles.modeSelector}>
+          <Button
+            mode={windowHandler ? "outlined" : "contained"}
+            style={styles.modeButton}
+            contentStyle={styles.buttonContent}
+            onPress={() => setWindowHandler(false)}
+          >
+            Lisää tuote
+          </Button>
+          <Button
+            mode={windowHandler ? "contained" : "outlined"}
+            style={styles.modeButton}
+            contentStyle={styles.buttonContent}
+            onPress={() => {
+              setWindowHandler(true);
+              setSelectedRecipe(null);
+            }}
+          >
+            Lisää resepti
+          </Button>
+        </View>
+
+        <View style={styles.content}>
+          {loadError && <Text style={styles.errorText}>{loadError}</Text>}
+          {removeError && <Text style={styles.errorText}>{removeError}</Text>}
+
+          {windowHandler === false ? (
+            <View style={styles.section}>
+              <View style={styles.listContainer}>
+                {productsList.map((product) => (
+                  <List.Item
+                    style={styles.listItemContainer}
+                    key={product.id}
+                    title={product.name}
+                    onLongPress={() => void removeExistingProduct(product.id)}
+                    onPress={() => setSelectedProduct(product)}
+                    right={() =>
+                      selectedProduct?.id === product.id ? (
+                        <IconButton
+                          icon="cart-plus"
+                          accessibilityLabel={`Lisää ${product.name} ostoslistalle`}
+                          onPress={() => {
+                            setProductName(product.name);
+                            setProductQuantity("");
+                            setProductUnit("");
+                            setSaveError(null);
+                            setProductDialogOpen(true);
+                          }}
+                        />
+                      ) : null
+                    }
+                  />
+                ))}
+              </View>
+            </View>
+          ) : (
+            <View style={styles.section}>
+              <Button
+                mode="contained"
+                style={styles.actionButton}
+                contentStyle={styles.buttonContent}
+                onPress={() => setRecipeDialogOpen(true)}
+              >
+                Lisää uusi resepti
+              </Button>
+              <View style={styles.listContainer}>
+                {recipeList.map((recipe) => (
+                  <List.Item
+                    style={styles.listItemContainer}
+                    key={recipe.id}
+                    title={recipe.name}
+                    onLongPress={() => {
+                      void removeExistingRecipe(recipe.id);
+                    }}
+                    description={`${recipe.ingredients.length} ainesosaa`}
+                    onPress={() => setSelectedRecipe(recipe)}
+                    right={() =>
+                      selectedRecipe?.id === recipe.id ? (
+                        <List.Icon icon="check" />
+                      ) : null
+                    }
+                  />
+                ))}
+              </View>
+            </View>
+          )}
+        </View>
+      </ScrollView>
+
+      {windowHandler === false || recipeList.length > 0 ? (
+        <SafeAreaView edges={["bottom"]} style={styles.footer}>
+          {windowHandler === false ? (
             <Button
               mode="contained"
+              icon="plus"
+              accessibilityLabel="Lisää uusi tuote"
+              style={styles.footerButton}
+              contentStyle={styles.buttonContent}
               onPress={() => {
                 setSaveError(null);
                 setSelectedProduct(null);
                 setProductName("");
                 setProductQuantity("");
                 setProductUnit("");
-                setProductDialogOpen(true);
+                setCatalogProductName("");
+                setCatalogProductDialogOpen(true);
               }}
             >
               Lisää uusi tuote
             </Button>
-            <View>
-              {productsList.map((product) => (
-                <List.Item
-                  key={product.id}
-                  title={product.name}
-                  onLongPress={() => void removeExistingProduct(product.id)}
-                  onPress={() => setSelectedProduct(product)}
-                  right={() =>
-                    selectedProduct?.id === product.id ? (
-                      <IconButton
-                        icon="cart-plus"
-                        accessibilityLabel={`Lisää ${product.name} ostoslistalle`}
-                        onPress={() => {
-                          setProductName(product.name);
-                          setProductQuantity("");
-                          setProductUnit("");
-                          setSaveError(null);
-                          setProductDialogOpen(true);
-                        }}
-                      />
-                    ) : null
-                  }
-                />
-              ))}
-            </View>
-          </View>
-        ) : (
-          <View>
-            <Button mode="contained" onPress={() => setRecipeDialogOpen(true)}>
-              Lisää uusi resepti
+          ) : (
+            <Button
+              mode="contained"
+              disabled={!selectedRecipe}
+              icon="plus"
+              accessibilityLabel="Lisää valittu resepti ostoslistalle"
+              style={styles.footerButton}
+              contentStyle={styles.buttonContent}
+              onPress={() => {
+                void addSelectedRecipe();
+                setSelectedRecipe(null);
+              }}
+            >
+              Lisää ostoslistaan
             </Button>
-            <View>
-              {recipeList.map((recipe) => (
-                <List.Item
-                  key={recipe.id}
-                  title={recipe.name}
-                  onLongPress={() => {
-                    void removeExistingRecipe(recipe.id);
-                  }}
-                  description={`${recipe.ingredients.length} ainesosaa`}
-                  onPress={() => setSelectedRecipe(recipe)}
-                  right={() =>
-                    selectedRecipe?.id === recipe.id ? (
-                      <List.Icon icon="check" />
-                    ) : null
-                  }
-                />
-              ))}
-            </View>
-            {recipeList.length > 0 && (
-              <Button
-                mode="contained"
-                disabled={!selectedRecipe}
-                icon="plus"
-                onPress={() => {
-                  void addSelectedRecipe();
-                  setSelectedRecipe(null);
-                }}
-              >
-                Lisää ostoslistaan
-              </Button>
-            )}
-          </View>
-        )}
-      </View>
+          )}
+        </SafeAreaView>
+      ) : null}
 
       <Portal>
+        <Dialog
+          visible={catalogProductDialogOpen}
+          onDismiss={() => setCatalogProductDialogOpen(false)}
+        >
+          <Dialog.Title>Lisää tuote tuoteluetteloon</Dialog.Title>
+          <Dialog.Content>
+            <TextInput
+              label="Tuotteen nimi"
+              value={catalogProductName}
+              onChangeText={setCatalogProductName}
+            />
+            {saveError && <Text>{saveError}</Text>}
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setCatalogProductDialogOpen(false)}>
+              Peruuta
+            </Button>
+            <Button
+              disabled={!catalogProductName.trim()}
+              onPress={() => void saveProductToCatalogue()}
+            >
+              Tallenna
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+
         <Dialog
           visible={productDialogOpen}
           onDismiss={() => setProductDialogOpen(false)}
@@ -326,7 +439,17 @@ export default function AddItem({ shoppingListId }: AddItemProps) {
 
           <Dialog.Actions>
             <Button onPress={() => setProductDialogOpen(false)}>Peruuta</Button>
-            <Button onPress={() => void saveShoppingListItem()}>Lisää</Button>
+            <Button
+              onPress={() => {
+                if (selectedProduct) {
+                  void addSelectedProduct();
+                } else {
+                  void saveShoppingListItem();
+                }
+              }}
+            >
+              Lisää
+            </Button>
           </Dialog.Actions>
         </Dialog>
 
@@ -388,6 +511,60 @@ export default function AddItem({ shoppingListId }: AddItemProps) {
           </Dialog.Actions>
         </Dialog>
       </Portal>
-    </ScrollView>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  scrollView: { flex: 1 },
+  scrollContent: { paddingBottom: 16 },
+  modeSelector: {
+    flexDirection: "row",
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+  },
+  modeButton: {
+    borderRadius: 12,
+    flex: 1,
+  },
+  content: {
+    paddingTop: 16,
+  },
+  section: {
+    gap: 12,
+  },
+  actionButton: {
+    borderRadius: 12,
+    marginHorizontal: 16,
+  },
+  footer: {
+    backgroundColor: "#FFFFFF",
+    borderTopColor: "#E5E7EB",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+  },
+  footerButton: {
+    borderRadius: 12,
+  },
+  buttonContent: {
+    minHeight: 48,
+  },
+  listContainer: {
+    gap: 8,
+    paddingHorizontal: 16,
+  },
+  listItemContainer: {
+    backgroundColor: "#FFFFFF",
+    borderColor: "#E5E7EB",
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+  },
+  errorText: {
+    marginBottom: 8,
+    marginHorizontal: 16,
+  },
+});

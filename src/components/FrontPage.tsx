@@ -19,6 +19,7 @@ import {
 import { useSQLiteContext } from "expo-sqlite";
 import { type ShoppingListInterface } from "../database/repositories/shoppingListsRepository";
 import { useRouter } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 interface NewListDialog {
   open: boolean;
@@ -41,6 +42,7 @@ export default function FrontPage() {
   const router = useRouter();
 
   const openSelectedList = (id: number, name: string) => {
+    // Pass the list ID and name so the detail screen can display the selected list.
     router.push({
       pathname: "/shopping-list/[id]",
       params: { id: String(id), name },
@@ -119,169 +121,200 @@ export default function FrontPage() {
   }
 
   useEffect(() => {
+    // Load the saved shopping lists when this screen is opened.
     void loadShoppingLists();
   }, [db]);
 
   return (
-    <>
-      <ScrollView>
+    <View style={styles.screen}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+      >
         <View>
           <Appbar.Header>
             <Appbar.Content title="Ostoslistat" />
           </Appbar.Header>
 
-          {error && <Text> {error}</Text>}
-          {shoppingLists.map((item) => (
-            <List.Item
-              style={styles.listItemContainer}
-              key={item.id}
-              title={item.name}
-              onPress={() => openSelectedList(item.id, item.name)}
-              onLongPress={() =>
-                setListRenameDialog((prev) => ({
-                  ...prev,
-                  open: true,
-                  listName: item.name,
-                  id: item.id,
-                }))
-              }
-              right={() => (
-                <IconButton
-                  icon="delete"
-                  accessibilityLabel={`Poista ${item.name}`}
-                  onPress={() =>
-                    setListRemoveDialog({
-                      open: true,
-                      id: item.id,
-                    })
-                  }
-                />
-              )}
-            />
-          ))}
+          {error && <Text style={styles.errorText}>{error}</Text>}
+          <View style={styles.listContainer}>
+            {shoppingLists.map((item) => (
+              <List.Item
+                style={styles.listItemContainer}
+                key={item.id}
+                title={item.name}
+                onPress={() => openSelectedList(item.id, item.name)}
+                onLongPress={() =>
+                  setListRenameDialog((prev) => ({
+                    ...prev,
+                    open: true,
+                    listName: item.name,
+                    id: item.id,
+                  }))
+                }
+                right={() => (
+                  <IconButton
+                    icon="delete"
+                    accessibilityLabel={`Poista ${item.name}`}
+                    onPress={() =>
+                      setListRemoveDialog({
+                        open: true,
+                        id: item.id,
+                      })
+                    }
+                  />
+                )}
+              />
+            ))}
+          </View>
         </View>
       </ScrollView>
-      <Button
-        mode="contained"
-        icon="plus"
-        accessibilityLabel="Lisää ostoslista"
-        onPress={() => setListAddDialog((prev) => ({ ...prev, open: true }))}
-      >
-        Uusi ostoslista
-      </Button>
 
-      <View style={styles.container}>
-        <Portal>
-          <Dialog
-            visible={listAddDialog.open}
-            onDismiss={() =>
-              setListAddDialog((prev) => ({ ...prev, open: false }))
-            }
-          >
-            <Dialog.Title>Uusi ostoslista</Dialog.Title>
-            <Dialog.Content>
-              <TextInput
-                label="Ostoslista"
-                value={listAddDialog.listName}
-                placeholder="Nimeä lista..."
-                onChangeText={(newName) =>
-                  setListAddDialog((prev) => ({ ...prev, listName: newName }))
-                }
-              ></TextInput>
-            </Dialog.Content>
-            <Dialog.Actions>
-              <Button
-                mode="contained"
-                accessibilityLabel="Tallenna uusi ostoslista"
-                disabled={!listAddDialog.listName.trim()}
-                onPress={() => void savenewShoppingList()}
-              >
-                Tallenna
-              </Button>
-            </Dialog.Actions>
-          </Dialog>
-          <Dialog
-            visible={listRenameDialog.open}
-            onDismiss={() =>
-              setListRenameDialog((prev) => ({ ...prev, open: false }))
-            }
-          >
+      <SafeAreaView edges={["bottom"]} style={styles.footer}>
+        <Button
+          mode="contained"
+          icon="plus"
+          accessibilityLabel="Lisää ostoslista"
+          style={styles.addListButton}
+          contentStyle={styles.addListButtonContent}
+          onPress={() => setListAddDialog((prev) => ({ ...prev, open: true }))}
+        >
+          Uusi ostoslista
+        </Button>
+      </SafeAreaView>
+
+      <Portal>
+        <Dialog
+          visible={listAddDialog.open}
+          onDismiss={() =>
+            setListAddDialog((prev) => ({ ...prev, open: false }))
+          }
+        >
+          <Dialog.Title>Uusi ostoslista</Dialog.Title>
+          <Dialog.Content>
             <TextInput
-              label="Uusi nimi"
-              value={listRenameDialog.listName}
-              placeholder="Nimeä lista"
+              label="Ostoslista"
+              value={listAddDialog.listName}
+              placeholder="Nimeä lista..."
               onChangeText={(newName) =>
-                setListRenameDialog((prev) => ({ ...prev, listName: newName }))
+                setListAddDialog((prev) => ({ ...prev, listName: newName }))
               }
-            ></TextInput>
-            <Dialog.Actions>
-              <Button
-                mode="contained"
-                accessibilityLabel="Päivitä ostoslistan nimi"
-                disabled={!listRenameDialog.listName.trim()}
-                onPress={() => {
-                  if (listRenameDialog.id !== null) {
-                    void renameExistingList();
-                  }
-                }}
-              >
-                Tallenna
-              </Button>
-            </Dialog.Actions>
-          </Dialog>
-          <Dialog
-            visible={listRemoveDialog.open}
-            onDismiss={() =>
-              setListRemoveDialog((prev) => ({
-                ...prev,
-                open: false,
-                id: null,
-              }))
+            />
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button
+              mode="contained"
+              accessibilityLabel="Tallenna uusi ostoslista"
+              disabled={!listAddDialog.listName.trim()}
+              onPress={() => void savenewShoppingList()}
+            >
+              Tallenna
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+        <Dialog
+          visible={listRenameDialog.open}
+          onDismiss={() =>
+            setListRenameDialog((prev) => ({ ...prev, open: false }))
+          }
+        >
+          <TextInput
+            label="Uusi nimi"
+            value={listRenameDialog.listName}
+            placeholder="Nimeä lista"
+            onChangeText={(newName) =>
+              setListRenameDialog((prev) => ({ ...prev, listName: newName }))
             }
-          >
-            <Dialog.Title>Vahvista poisto</Dialog.Title>
-
-            <Dialog.Content>
-              <Text>Haluatko varmasti poistaa ostoslistan?</Text>
-            </Dialog.Content>
-
-            <Dialog.Actions>
-              <Button
-                onPress={() =>
-                  setListRemoveDialog({
-                    open: false,
-                    id: null,
-                  })
+          />
+          <Dialog.Actions>
+            <Button
+              mode="contained"
+              accessibilityLabel="Päivitä ostoslistan nimi"
+              disabled={!listRenameDialog.listName.trim()}
+              onPress={() => {
+                if (listRenameDialog.id !== null) {
+                  void renameExistingList();
                 }
-              >
-                Peruuta
-              </Button>
-
-              <Button
-                mode="contained"
-                icon="delete"
-                onPress={() => {
-                  if (listRemoveDialog.id !== null) {
-                    void removeExistingList(listRemoveDialog.id);
-                  }
-                }}
-              >
-                Poista
-              </Button>
-            </Dialog.Actions>
-          </Dialog>
-        </Portal>
-      </View>
-    </>
+              }}
+            >
+              Tallenna
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+        <Dialog
+          visible={listRemoveDialog.open}
+          onDismiss={() =>
+            setListRemoveDialog((prev) => ({
+              ...prev,
+              open: false,
+              id: null,
+            }))
+          }
+        >
+          <Dialog.Title>Vahvista poisto</Dialog.Title>
+          <Dialog.Content>
+            <Text>Haluatko varmasti poistaa ostoslistan?</Text>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button
+              onPress={() =>
+                setListRemoveDialog({
+                  open: false,
+                  id: null,
+                })
+              }
+            >
+              Peruuta
+            </Button>
+            <Button
+              mode="contained"
+              icon="delete"
+              onPress={() => {
+                if (listRemoveDialog.id !== null) {
+                  void removeExistingList(listRemoveDialog.id);
+                }
+              }}
+            >
+              Poista
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16 },
+  screen: { flex: 1 },
+  scrollView: { flex: 1 },
+  scrollContent: { paddingBottom: 16 },
+  listContainer: {
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+  },
   listItemContainer: {
+    backgroundColor: "#FFFFFF",
+    borderColor: "#E5E7EB",
     borderRadius: 12,
-    marginHorizontal: 12,
-    marginVertical: 5,
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: "hidden",
+  },
+  errorText: {
+    marginHorizontal: 16,
+    marginTop: 8,
+  },
+  footer: {
+    backgroundColor: "#FFFFFF",
+    borderTopColor: "#E5E7EB",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+  },
+  addListButton: {
+    borderRadius: 12,
+  },
+  addListButtonContent: {
+    minHeight: 48,
   },
 });
